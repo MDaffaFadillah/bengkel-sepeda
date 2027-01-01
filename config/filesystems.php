@@ -1,15 +1,24 @@
 <?php
 
+$nilaiS3 = static function (string $nama, ?string $cadangan = null): ?string {
+    $nilai = env($nama, $cadangan === null ? null : env($cadangan));
+
+    return is_string($nilai) ? trim($nilai) : null;
+};
+
 $s3 = [
     'driver' => 's3',
-    'key' => env('AWS_ACCESS_KEY_ID'),
-    'secret' => env('AWS_SECRET_ACCESS_KEY'),
-    'region' => env('AWS_DEFAULT_REGION'),
-    'bucket' => env('AWS_BUCKET'),
-    'url' => env('AWS_URL'),
-    'endpoint' => env('AWS_ENDPOINT'),
-    'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-    'throw' => false,
+    'key' => $nilaiS3('SUPABASE_S3_ACCESS_KEY_ID', 'AWS_ACCESS_KEY_ID'),
+    'secret' => $nilaiS3('SUPABASE_S3_SECRET_ACCESS_KEY', 'AWS_SECRET_ACCESS_KEY'),
+    'region' => $nilaiS3('SUPABASE_S3_REGION', 'AWS_DEFAULT_REGION'),
+    'bucket' => $nilaiS3('AWS_BUCKET'),
+    'url' => $nilaiS3('AWS_URL'),
+    'endpoint' => $nilaiS3('AWS_ENDPOINT'),
+    'use_path_style_endpoint' => filter_var(env('AWS_USE_PATH_STYLE_ENDPOINT', false), FILTER_VALIDATE_BOOLEAN),
+    'visibility' => 'private',
+    'request_checksum_calculation' => 'when_required',
+    'response_checksum_validation' => 'when_required',
+    'throw' => true,
     'report' => false,
 ];
 
@@ -51,7 +60,7 @@ return [
             'report' => false,
         ],
 
-        'public' => env('PUBLIC_DISK_DRIVER', 'local') === 's3' ? $s3 : [
+        'public' => $nilaiS3('PUBLIC_DISK_DRIVER') === 's3' ? $s3 : [
             'driver' => 'local',
             'root' => storage_path('app/public'),
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',

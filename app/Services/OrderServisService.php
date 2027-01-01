@@ -7,9 +7,11 @@ use App\Enums\StatusOrderServis;
 use App\Models\Layanan;
 use App\Models\OrderServis;
 use App\Models\User;
+use Aws\Exception\AwsException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -125,8 +127,20 @@ class OrderServisService
             return null;
         }
 
-        $path = $foto->store('order-servis', 'public');
+        try {
+            $path = $foto->store('order-servis', 'public');
+        } catch (Throwable $exception) {
+            Log::error('Penyimpanan foto order servis gagal.', $this->konteksKesalahanFoto($exception));
+            throw ValidationException::withMessages(['foto' => 'Foto gagal disimpan. Coba unggah kembali.']);
+        }
+
         if ($path === false) {
+            Log::error('Penyimpanan foto order servis gagal.', [
+                'disk' => 'public',
+                'driver' => config('filesystems.disks.public.driver'),
+                'detail' => 'Adapter penyimpanan mengembalikan false.',
+            ]);
+
             throw ValidationException::withMessages(['foto' => 'Foto gagal disimpan. Coba unggah kembali.']);
         }
 
@@ -135,8 +149,49 @@ class OrderServisService
 
     private function hapusFoto(?string $path): void
     {
-        if ($path !== null && ! Storage::disk('public')->delete($path)) {
-            report(new \RuntimeException('File foto order servis gagal dihapus.'));
+        if ($path === null) {
+            return;
         }
+
+        try {
+            if (! Storage::disk('public')->delete($path)) {
+                Log::error('Penghapusan foto order servis gagal.', [
+                    'disk' => 'public',
+                    'path' => $path,
+                    'detail' => 'Adapter penyimpanan mengembalikan false.',
+                ]);
+            }
+        } catch (Throwable $exception) {
+            Log::error('Penghapusan foto order servis gagal.', ['path' => $path] + $this->konteksKesalahanFoto($exception));
+        }
+    }
+
+    private function konteksKesalahanFoto(Throwable $exception): array
+    {
+        $context = [
+            'disk' => 'public',
+            'driver' => config('filesystems.disks.public.driver'),
+            'exception' => $exception::class,
+        ];
+        $detail = $exception->getMessage();
+
+        for ($cause = $exception; $cause !== null; $cause = $cause->getPrevious()) {
+            if ($cause instanceof AwsException) {
+                $context['http_status'] = $cause->getStatusCode();
+                $context['s3_code'] = $cause->getAwsErrorCode();
+                $detail = $cause->getAwsErrorMessage() ?? $cause->getMessage();
+                break;
+            }
+        }
+
+        $credentials = array_filter([
+            config('filesystems.disks.public.key'),
+            config('filesystems.disks.public.secret'),
+        ]);
+        $detail = str_replace($credentials, '[redacted]', $detail);
+        $detail = preg_replace('~(https?://[^\s?<>]+)\?[^\s<>]+~i', '$1?[redacted]', $detail);
+        $detail = preg_replace('~(?:authorization\s*[:=]|credential=|signature=|x-amz-security-token\s*[:=])[^\r\n]*~i', '[redacted]', $detail);
+
+        return $context + ['detail' => mb_substr($detail ?? '', 0, 500)];
     }
 }
