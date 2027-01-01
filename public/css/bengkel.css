@@ -1,0 +1,12 @@
+.bengkel-sidebar { background: #103f39; }
+.bengkel-sidebar .sidebar-menu .nav-link.active { background: #24665d; color: #fff; }
+.bengkel-sidebar .brand-link { color: #fff; }
+.app-main .container-fluid { max-width: 1320px; }
+.login-page { background: #eaf2ef; min-height: 100svh; }
+.login-box { width: min(100% - 2rem, 25rem); }
+.detail-editor { border-top: 1px solid var(--bs-border-color); }
+.foto-servis { max-width: 100%; max-height: 24rem; object-fit: contain; }
+.form-panel { max-width: 55rem; }
+.table > :not(caption) > * > * { padding: .75rem; }
+.rekap .angka { text-align: right; white-space: nowrap; }
+[hidden] { display: none !important; }
